@@ -226,6 +226,26 @@ legend { font: 600 1.2rem/1.2 var(--titres); padding: 0; margin-bottom: 12px; }
 .m-ingenierie { --m: #1C4276; } .mini-cv.m-ingenierie i:first-child { width: 100%; height: 11px; background: #fff; border: 1px solid var(--m); } .m-ingenierie i:not(:first-child), .m-info i:not(:first-child) { margin-left: 9px; }
 .m-info { --m: #4E38A8; } .mini-cv.m-info i:first-child { width: auto; height: 14px; margin: -5px -5px 0; } .m-energie { --m: #0C684E; border-left: 6px solid #0C684E !important; }
 
+/* Version 3.0 : import et assistant */
+h1 + .doux { margin-top: 8px; }
+.a-verifier { display: inline-block; border: 1px solid var(--accent); border-radius: 6px; padding: 0 7px; font-weight: 600; font-size: .85rem; color: var(--texte); }
+.raccourci.tout { grid-column: 1 / -1; }
+.bloc-import { margin-top: 16px; display: grid; gap: 8px; } .bloc-import .segments { margin: 0 0 4px; } .bloc-import label { font-weight: 600; } .bloc-import textarea { min-height: 170px; font-size: .95rem; }
+.fiche-import { margin-top: 14px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); } .fiche-import h3 { margin: 0; } .fiche-import.ignoree h3 { color: var(--doux); }
+.fiche-import .infos { margin: 0; padding: 0; background: none; } .fiche-import .champ label { font-size: .93rem; }
+.doublon { display: grid; gap: 10px; } .alertes { margin: 0; padding: 10px 12px 10px 30px; border: 1px solid var(--trait); border-radius: 12px; font-size: .93rem; display: grid; gap: 6px; }
+.preuve-import { border: 1px solid var(--accent); border-radius: 14px; padding: 6px 14px 12px; }
+.diff { margin: 0; gap: 2px; } .diff legend { font-size: 1.02rem; margin-bottom: 6px; } .diff .bouton { justify-self: start; margin-top: 8px; }
+.barre-form .bouton { padding-left: 14px; padding-right: 14px; }
+.verif { border: 1px solid var(--accent); border-radius: 18px; padding: 18px 16px; } .verif > h2 { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; } .verif h2 .icone { color: var(--accent); }
+.verifs { list-style: none; margin: 10px 0; padding: 0; } .verifs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--trait); }
+.large-bouton { width: 100%; max-width: 420px; }
+.taches { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.etapes { list-style: none; counter-reset: e; margin: 18px 0 0; padding: 0; display: grid; gap: 26px; max-width: 720px; grid-template-columns: minmax(0, 1fr); }
+.etapes > li { counter-increment: e; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); padding-left: 46px; position: relative; } .etapes > li::before { content: counter(e); position: absolute; left: 0; top: -3px; width: 32px; height: 32px; border-radius: 50%; background: var(--champ); display: grid; place-items: center; font: 700 1rem/1 var(--titres); }
+.etapes .actions { margin-top: 10px; } .demande { min-height: 220px; font-size: .88rem; }
+.manques { list-style: none; margin: 0; padding: 4px 16px; background: var(--carte); border-radius: 18px; } .manques li { padding: 11px 0; border-top: 1px solid var(--trait); } .manques li:first-child { border-top: 0; } .manques a { font-weight: 600; color: var(--texte); }
+
 /* CV */
 .feuille { --m: #12282E; background: #fff; color: #12282E; border-radius: 8px; padding: 26px 20px; margin-top: 14px; }
 .feuille h2 { font-size: 1.6rem; }
@@ -265,6 +285,7 @@ dialog.image img { width: 100%; max-height: 74dvh; object-fit: contain; backgrou
 @media (min-width: 700px) {
   .liste { grid-template-columns: 1fr 1fr; }
   .filtres { grid-template-columns: 2fr 1fr 1fr; } .plus-filtres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .taches { grid-template-columns: 1fr 1fr; }
   .raccourcis, .panneaux { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .badges { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
   .f-ingenierie .poste, .f-info .poste { display: grid; grid-template-columns: 130px 1fr; gap: 14px; } .f-info header { margin: -48px -48px 0; padding: 36px 48px; }
   .filtres .cherche { grid-column: auto; }

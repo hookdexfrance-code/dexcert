@@ -1,4 +1,4 @@
-/* DexCert 2.0 : portefeuille personnel de certifications.
+/* DexCert 3.0 : portefeuille personnel de certifications.
    Aucun serveur, aucune clé : tout est enregistré dans IndexedDB, sur l'appareil. */
 'use strict';
 
@@ -87,6 +87,9 @@ const ICONES = {
   installer: '<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>',
   vide: '<path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/>',
   remplacer: '<path d="M14 4a1 1 0 0 1 1-1"/><path d="M15 10a1 1 0 0 1-1-1"/><path d="M21 4a1 1 0 0 0-1-1"/><path d="M21 9a1 1 0 0 1-1 1"/><path d="m3 7 3 3 3-3"/><path d="M6 10V5a2 2 0 0 1 2-2h2"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  assistant: '<path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/>',
+  copier: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  coller: '<path d="M12 14h8"/><path d="M16 4h2a2 2 0 0 1 2 2v2.37"/><path d="m17 17 3-3-3-3"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
   trombone: '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
 };
 
@@ -160,10 +163,10 @@ let dejaDessine = false;
 /* ---------- Base de données locale ---------- */
 let bdd = null;
 const etat = { formations: [], justificatifs: [], reglages: { nom: '', contact: '', exclus: [], derniereSauvegarde: '', modeleCV: 'sobre', objectifs: {} } };
-/* Version 2.0 : la base garde exactement la structure de la version 1.0 (nom, version, magasins).
+/* Versions 2.0 et 3.0 : la base garde exactement la structure de la version 1.0 (nom, version, magasins).
    Les nouveaux champs sont facultatifs : une ancienne fiche est complétée en mémoire, jamais réécrite toute seule. */
-const FORMATION_VIDE = { createur: '', emetteur: '', description: '', debut: '', fin: '', duree: null, langue: '', prix: null, url: '', quiz: false, typePreuve: 'aucune', competences: [] };
-const JUSTIFICATIF_VIDE = { formationId: null, lien: '', reference: '', description: '', competences: [], expiration: '', fichierId: null, vignette: '' };
+const FORMATION_VIDE = { createur: '', emetteur: '', description: '', debut: '', fin: '', duree: null, langue: '', prix: null, url: '', quiz: false, typePreuve: 'aucune', competences: [], preuveVisee: '', descriptionCV: '', competencesProposees: [], aVerifier: [], origine: null };
+const JUSTIFICATIF_VIDE = { formationId: null, lien: '', reference: '', description: '', competences: [], expiration: '', fichierId: null, vignette: '', competencesProposees: [], aVerifier: [], origine: null };
 
 function ouvrirBase() {
   return new Promise((ok, non) => {
@@ -459,7 +462,7 @@ function depuisBase64(s, type) {
 /* ---------- Sauvegarde et restauration ---------- */
 async function creerSauvegarde() {
   const { nom, contact, exclus, modeleCV, objectifs } = etat.reglages;
-  const morceaux = [`{"application":"DexCert","format":2,"exporteLe":${JSON.stringify(new Date().toISOString())},"formations":${JSON.stringify(etat.formations)},"justificatifs":${JSON.stringify(etat.justificatifs)},"reglages":${JSON.stringify({ nom, contact, exclus, modeleCV, objectifs })},"fichiers":[`];
+  const morceaux = [`{"application":"DexCert","format":3,"exporteLe":${JSON.stringify(new Date().toISOString())},"formations":${JSON.stringify(etat.formations)},"justificatifs":${JSON.stringify(etat.justificatifs)},"reglages":${JSON.stringify({ nom, contact, exclus, modeleCV, objectifs })},"fichiers":[`];
   let premier = true;
   for (const j of etat.justificatifs) {
     if (!j.fichierId) continue;
@@ -536,10 +539,10 @@ async function lireSauvegarde(fichier) {
   }
   return controler(d);
 }
-/* Contrôle complet du contenu avant de toucher à la base. Accepte les sauvegardes des versions 1.0 et 2.0. */
+/* Contrôle complet du contenu avant de toucher à la base. Accepte les sauvegardes des versions 1.0, 2.0 et 3.0. */
 async function controler(d) {
   if (d?.application !== 'DexCert' || !Array.isArray(d.formations) || !Array.isArray(d.justificatifs) || !Array.isArray(d.fichiers)) throw refus("Ce fichier n'est pas une sauvegarde DexCert.");
-  if (d.format !== 1 && d.format !== 2) throw refus('Cette sauvegarde vient d\'une version plus récente de DexCert. Mets l\'application à jour puis recommence.');
+  if (![1, 2, 3].includes(d.format)) throw refus('Cette sauvegarde vient d\'une version plus récente de DexCert. Mets l\'application à jour puis recommence.');
 
   const pb = (ou, quoi) => { throw refus(`Sauvegarde refusée : ${ou}, ${quoi}. Rien n'a été modifié.`); };
   const id = (v, ou) => typeof v === 'string' && /^[\w-]{1,64}$/.test(v) ? v : pb(ou, 'identifiant incorrect');
@@ -549,6 +552,8 @@ async function controler(d) {
   const parmi = (v, liste, ou, champ) => typeof v === 'string' && Object.hasOwn(liste, v) ? v : pb(ou, `${champ} inconnu`);
   const nb = (v, ou) => v === null || v === undefined || v === '' ? null : typeof v === 'number' && isFinite(v) && v >= 0 ? v : pb(ou, 'nombre incorrect');
   const mots = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 200)).slice(0, 60) : [];
+  const origine = o => o && typeof o === 'object' && typeof o.le === 'string' && dateValide(o.le) ? { source: texte(o.source, 40), le: o.le } : null;
+  const proposes = x => ({ competencesProposees: mots(x.competencesProposees), aVerifier: Array.isArray(x.aVerifier) ? x.aVerifier.filter(c => typeof c === 'string' && Object.hasOwn(NOMS_CHAMPS, c)) : [], origine: origine(x.origine) });
   const cree = v => typeof v === 'number' && isFinite(v) ? v : Date.now();
   const unique = (liste, nom) => { if (new Set(liste.map(x => x.id)).size !== liste.length) pb(nom, 'identifiants en double'); };
 
@@ -558,7 +563,7 @@ async function controler(d) {
       id: id(f.id, ou), nom: requis(f.nom, 200, ou, 'nom'), organisme: requis(f.organisme, 200, ou, 'organisme'), emetteur: texte(f.emetteur, 200),
       description: texte(f.description, 4000), domaine: parmi(f.domaine, DOMAINES, ou, 'domaine'), debut: date(f.debut, ou), fin: date(f.fin, ou),
       duree: nb(f.duree, ou), langue: texte(f.langue, 80), prix: nb(f.prix, ou), typePreuve: parmi(f.typePreuve, { aucune: 1, ...TYPES }, ou, 'type de preuve'),
-      statut: parmi(f.statut, STATUTS, ou, 'statut'), createur: texte(f.createur, 200), url: lienSur(f.url), quiz: f.quiz === true, competences: mots(f.competences), demo: f.demo === true, cree: cree(f.cree)
+      statut: parmi(f.statut, STATUTS, ou, 'statut'), createur: texte(f.createur, 200), url: lienSur(f.url), quiz: f.quiz === true, preuveVisee: f.preuveVisee ? parmi(f.preuveVisee, TYPES, ou, 'justificatif visé') : '', descriptionCV: texte(f.descriptionCV, 1000), ...proposes(f), competences: mots(f.competences), demo: f.demo === true, cree: cree(f.cree)
     };
   });
   unique(formations, 'formations');
@@ -578,7 +583,7 @@ async function controler(d) {
     return {
       id: id(j.id, ou), type: parmi(j.type, TYPES, ou, 'type'), titre: requis(j.titre, 200, ou, 'titre'), emetteur: requis(j.emetteur, 200, ou, 'organisme'),
       date: date(j.date, ou) || pb(ou, 'date manquante'), domaine: parmi(j.domaine, DOMAINES, ou, 'domaine'), formationId: idsF.has(j.formationId) ? j.formationId : null,
-      lien: lienSur(j.lien), expiration: date(j.expiration, ou), reference: texte(j.reference, 200), description: texte(j.description, 4000), competences: mots(j.competences),
+      lien: lienSur(j.lien), expiration: date(j.expiration, ou), ...proposes(j), reference: texte(j.reference, 200), description: texte(j.description, 4000), competences: mots(j.competences),
       fichierId: j.fichierId || null, vignette: typeof j.vignette === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(j.vignette) ? j.vignette : '', cree: cree(j.cree)
     };
   });
@@ -646,11 +651,11 @@ const carteFormation = f => html`<li><a class="carte" href="#/formation/${f.id}"
   <span class="vignette"><span class="rond">${icone(f.domaine)}</span></span>
   <div><h3>${f.nom}</h3><p>${f.organisme}</p>
   <div class="puces">${etiquetteStatut(f.statut)}<span class="doux">${etatPreuve(f)}</span></div>
-  ${f.demo && html`<div class="puces">${marqueDemo}</div>`}</div></a></li>`;
+  ${aVerifier(f) && html`<div class="puces">${marqueVerif}</div>`}${f.demo && html`<div class="puces">${marqueDemo}</div>`}</div></a></li>`;
 const carteJustificatif = j => html`<li><a class="carte" href="#/justificatif/${j.id}">
   <span class="vignette">${j.vignette ? html`<img src="${j.vignette}" alt="">` : sceau(j)}</span>
   <div><h3>${j.titre}</h3><p>${j.emetteur}</p>
-  <div class="puces"><span class="etat t-${j.type}">${icone(j.type)}${TYPES[j.type]}</span><span class="doux">${dateFr(j.date)}</span>${['expire', 'bientot'].includes(validite(j)) && html`<span class="etat alerte">${icone('alerte')}${texteValidite(j)}</span>`}</div></div></a></li>`;
+  <div class="puces"><span class="etat t-${j.type}">${icone(j.type)}${TYPES[j.type]}</span><span class="doux">${dateFr(j.date)}</span>${['expire', 'bientot'].includes(validite(j)) && html`<span class="etat alerte">${icone('alerte')}${texteValidite(j)}</span>`}${aVerifier(j) && marqueVerif}</div></div></a></li>`;
 const segments = (liste, choisi, attr) => html`<div class="segments" role="group">${liste.map(([v, l]) => html`<button type="button" ${brut(attr)} value="${v}" aria-pressed="${v === choisi}">${l}</button>`)}</div>`;
 
 /* ---------- Graphiques (dessinés ici, sans bibliothèque) ---------- */
@@ -721,7 +726,7 @@ function pageAccueil() {
   const s = statistiques(), { js } = s, prets = l => l.slice(0, 3), an = aujourdhui().slice(0, 4);
   const tous = etat.formations, prochaines = tous.filter(f => f.statut === 'afaire').sort((a, b) => (a.debut || '9999').localeCompare(b.debut || '9999')), encours = tous.filter(f => f.statut === 'encours');
   const recents = [...js].sort((a, b) => b.cree - a.cree).slice(0, 4), echeances = js.filter(j => ['expire', 'bientot'].includes(validite(j)));
-  const obj = etat.reglages.objectifs[an], fait = bilan(an), suivis = obj ? Object.keys(MESURES).filter(k => obj[k]) : [];
+  const aVoir = fichesAVerifier().length, obj = etat.reglages.objectifs[an], fait = bilan(an), suivis = obj ? Object.keys(MESURES).filter(k => obj[k]) : [];
   const tuile = (n, texte, ic, classe, g, cle, val) => {
     const dedans = html`<span class="${classe}">${icone(ic)}</span><strong>${n}</strong><span>${texte}</span>`;
     return g ? html`<a class="compteur" href="#/${g === 'f' ? 'formations' : 'justificatifs'}" data-genre="${g}" data-cle="${cle}" data-filtre="${val}">${dedans}</a>` : html`<div class="compteur">${dedans}</div>`;
@@ -742,12 +747,14 @@ function pageAccueil() {
         ${tuile(nombre(s.heures), s.heures >= 2 ? 'Heures terminées' : 'Heure terminée', 'horloge', 'doux')}
       </div>
       ${tous.length > s.fs.length && html`<p class="aussi petit doux">Les exemples de démonstration ne sont pas comptés.</p>`}
-      <div class="actions"><a class="bouton fort" href="#/justificatif/nouveau">${icone('plus')}Ajouter un justificatif</a><a class="bouton" href="#/formation/nouvelle">${icone('plus')}Ajouter une formation</a></div>
+      <div class="actions"><a class="bouton fort" href="#/justificatif/nouveau">${icone('plus')}Ajouter un justificatif</a><a class="bouton" href="#/formation/nouvelle">${icone('plus')}Ajouter une formation</a><a class="bouton" href="#/importer">${icone('importer')}Importer depuis ChatGPT</a></div>
     </section>
   </div>
   ${echeances.length > 0 && html`<section class="bloc"><h2>À renouveler</h2><ul class="liste">${echeances.map(carteJustificatif)}</ul></section>`}
+  ${aVoir > 0 && html`<a class="bandeau" href="#/assistant">${icone('alerte')}<span><strong>${pluriel(aVoir, 'fiche à vérifier', 'fiches à vérifier')}</strong><br>Des informations proposées attendent ta confirmation.</span></a>`}
   ${rappelSauvegarde()}
   <div class="raccourcis">
+    <a class="raccourci tout" href="#/assistant"><span class="doux">${icone('assistant')}</span><span><strong>Assistant DexCert</strong><br><span class="doux petit">Prépare, corrige et complète tes fiches avec ChatGPT</span></span></a>
     <a class="raccourci" href="#/badges"><span class="t-badge">${icone('badge')}</span><span><strong>Portefeuille de badges</strong><br><span class="doux petit">${s.nb('badge') ? pluriel(s.nb('badge'), 'badge') : 'Aucun badge pour le moment'}</span></span></a>
     <a class="raccourci" href="#/objectifs"><span class="doux">${icone('objectif')}</span><span class="large"><strong>Objectifs ${an}</strong>${suivis.length ? suivis.map(k => html`<span class="mini"><span>${MESURES[k]}</span><span>${nombre(fait[k])} / ${nombre(obj[k])}</span>${jauge(fait[k], obj[k], MESURES[k])}</span>`) : html`<br><span class="doux petit">Fixe un objectif et suis ta progression</span>`}</span></a>
   </div>
@@ -845,7 +852,7 @@ function pageListe(genre) {
     <select name="tri" aria-label="Trier">${options(TRIS, x.tri)}</select>
     <div id="plus-filtres" class="plus-filtres" ${!filtresOuverts && brut('hidden')}>
       ${sel('domaine', 'Domaine', DOMAINES, 'Tous')}${sel('organisme', 'Organisme', orgTries, 'Tous')}${sel('annee', 'Année', Object.fromEntries(annees.map(a => [' ' + a, a])), 'Toutes')}
-      ${estF ? sel('statut', 'Statut', { ...STATUTS, quiz: 'Quiz réussi' }, 'Tous') : sel('statut', 'Validité', VALIDITES, 'Toutes')}
+      ${estF ? sel('statut', 'Statut', { ...STATUTS, quiz: 'Quiz réussi', averifier: 'À vérifier' }, 'Tous') : sel('statut', 'Validité', VALIDITES, 'Toutes')}
       ${sel('type', 'Type de justificatif', estF ? { ...TYPES, aucun: 'Aucun justificatif' } : TYPES, 'Tous')}</div></div>
   <div id="resultats">${resultats(genre)}</div>`
     : html`<div class="vide bloc"><p>${estF ? 'Aucune formation enregistrée. Note ici celles que tu veux faire, que tu suis ou que tu as terminées.' : 'Aucun justificatif enregistré. Ajoute ici seulement ce que tu as réellement obtenu : badge, certificat, attestation, diplôme ou certification professionnelle.'}</p></div>`}`;
@@ -857,7 +864,7 @@ function resultats(genre) {
     if (x.domaine && e.domaine !== x.domaine) return false;
     if (x.annee && anneeDe(e) !== x.annee.trim()) return false;
     if (x.organisme && !orgsDe(e).some(o => cleOrg(o) === x.organisme)) return false;
-    if (x.statut && (estF ? (x.statut === 'quiz' ? !e.quiz : e.statut !== x.statut) : (validite(e) || 'sans') !== x.statut)) return false;
+    if (x.statut && (estF ? (x.statut === 'quiz' ? !e.quiz : x.statut === 'averifier' ? !aVerifier(e) : e.statut !== x.statut) : (validite(e) || 'sans') !== x.statut)) return false;
     if (x.type) { const types = estF ? preuvesDe(e.id).map(j => j.type) : [e.type]; if (x.type === 'aucun' ? types.length : !types.includes(x.type)) return false; }
     const t = sansAccent([nom(e), ...orgsDe(e), e.description, e.langue, e.reference, DOMAINES[e.domaine], TYPES[e.type], STATUTS[e.statut], ...e.competences].filter(Boolean).join(' '));
     return q.every(m => t.includes(m));
@@ -878,14 +885,15 @@ function pageFormation(id) {
   const p = preuvesDe(id);
   return html`<a class="retour" href="#/formations">${icone('retour')}Formations</a>
   <div class="fiche-tete">${f.demo && html`<div>${marqueDemo}</div>`}<h1 tabindex="-1">${f.nom}</h1><p class="doux">${f.organisme}</p><div>${etiquetteStatut(f.statut)}</div></div>
+  ${blocVerification(f)}
   <section class="bloc"><h2>Ce qui est acquis</h2><ul class="acquis">${acquis(f).map(([n, oui, sinon, j]) => html`<li class="${oui ? 'oui' : 'non'}">${icone(oui ? 'ok' : 'vide')}<span>${n}</span><span>${j ? html`<a href="#/justificatif/${j.id}">Voir</a>` : oui ? 'Oui' : sinon}</span></li>`)}</ul></section>
   ${f.description && html`<p class="bloc pre">${f.description}</p>`}
-  ${infos([['Créateur du contenu', f.createur], ['Organisme de formation', f.organisme], ['Justificatif délivré par', f.emetteur], ['Domaine', DOMAINES[f.domaine]], ['Dates', periode(f)], ['Durée réelle', f.duree !== null && nombre(f.duree) + ' h'], ['Langue', f.langue], ['Prix payé', prix(f.prix)], ['Compétences acquises', f.competences.join(', ')]])}
+  ${infos([['Créateur du contenu', f.createur], ['Organisme de formation', f.organisme], ['Justificatif délivré par', f.emetteur], ['Domaine', DOMAINES[f.domaine]], ['Dates', periode(f)], ['Durée réelle', f.duree !== null && nombre(f.duree) + ' h'], ['Langue', f.langue], ['Prix payé', prix(f.prix)], ['Compétences acquises', f.competences.join(', ')], ['Justificatif visé', f.preuveVisee && !p.length && TYPES[f.preuveVisee] + ', pas encore obtenu'], ['Description pour le CV', f.descriptionCV]])}
   ${f.demo ? html`<p class="note demo-note">Cet exemple n'est ni compté ni mis dans le CV. Pour l'utiliser vraiment, modifie-le et décoche « Garder comme exemple ».</p>`
     : f.statut === 'terminee' && !p.length && html`<p class="note">Formation terminée, sans justificatif enregistré. Elle apparaît comme formation suivie, jamais comme un diplôme ou un certificat.</p>`}
   ${p.length > 0 && html`<section class="bloc"><h2>${p.length > 1 ? 'Justificatifs liés' : 'Justificatif lié'}</h2><ul class="liste">${p.map(carteJustificatif)}</ul></section>`}
   <div class="actions">${f.url && html`<a class="bouton" href="${lienSur(f.url)}" target="_blank" rel="noopener noreferrer">${icone('externe')}Page officielle</a>`}${!f.demo && html`<a class="bouton ${p.length ? '' : 'fort'}" href="#/justificatif/nouveau/${id}">${icone('plus')}Ajouter le justificatif obtenu</a>`}
-    <a class="bouton" href="#/formation/${id}/modifier">${icone('crayon')}Modifier</a>
+    <a class="bouton" href="#/formation/${id}/modifier">${icone('crayon')}Modifier</a>${!f.demo && html`<a class="bouton" href="#/assistant/corriger/${id}">${icone('assistant')}Compléter avec ChatGPT</a><button type="button" class="bouton" data-action="copier-json" data-id="${id}">${icone('copier')}Copier en JSON</button>`}
     <button type="button" class="bouton danger" data-action="supprimer-formation" data-id="${id}">${icone('poubelle')}Supprimer</button></div>`;
 }
 
@@ -897,6 +905,7 @@ function pageJustificatif(id) {
   return html`<a class="retour" href="#/justificatifs">${icone('retour')}Justificatifs</a>
   <div class="fiche-tete">${sceau(j, 'grand-sceau')}<h1 tabindex="-1">${j.titre}</h1><p class="doux">${j.emetteur}</p>
   <div class="etat t-${j.type}">${icone(j.type)}${TYPES[j.type]}</div></div>
+  ${blocVerification(j)}
   ${j.fichierId && html`<div id="zone-fichier"></div>`}
   ${j.description && html`<p class="bloc pre">${j.description}</p>`}
   ${infos([["Date d'obtention", dateFr(j.date)], ['Validité', texteValidite(j)], ['Organisme émetteur', j.emetteur], ['Domaine', DOMAINES[j.domaine]], ['Numéro de référence', j.reference], ['Compétences acquises', j.competences.join(', ')]])}
@@ -980,7 +989,9 @@ function formFormation(id, depuisJ) {
     <fieldset><legend>Preuve et compétences</legend>
       ${choix('typePreuve', 'Type de preuve obtenu', { aucune: 'Aucune preuve obtenue', ...TYPES }, f.typePreuve, undefined, "À remplir seulement si tu l'as déjà reçue. Ajoute ensuite le justificatif : lui seul est compté.")}
       ${saisie('emetteur', 'Organisme qui délivre le justificatif', f.emetteur, { liste: 'organismes' })}
+      ${choix('preuveVisee', 'Justificatif visé (facultatif)', TYPES, f.preuveVisee, 'Aucun', 'Celui que la formation permet de recevoir, même si tu ne l’as pas encore.')}
       ${zone('competences', 'Compétences acquises (facultatif)', f.competences.join('\n'), AIDE_COMP)}
+      ${zone('descriptionCV', 'Description pour le CV (facultatif)', f.descriptionCV)}
       ${f.demo && html`<label class="case"><input type="checkbox" name="demo" checked><span>Garder comme exemple<br><span class="aide">Décoche si tu suis vraiment cette formation.</span></span></label>`}</fieldset>
     <div class="barre-form"><button class="bouton fort">Enregistrer</button></div></form>`;
 }
@@ -1059,9 +1070,10 @@ async function enregistrerFormation(form) {
   if (!montrerErreurs(form, err)) return;
   const lie = !id && form.dataset.lier && trouverJ(form.dataset.lier);
   const f = {
-    ...ancien, id: id || nouvelId(), createur: v.createur, url: v.url ? lienSur(v.url) : '', quiz: v.quiz === 'on', nom: v.nom, organisme: v.organisme, emetteur: v.emetteur, description: v.description, domaine: v.domaine, debut: v.debut, fin: v.fin,
+    ...ancien, id: id || nouvelId(), createur: v.createur, url: v.url ? lienSur(v.url) : '', quiz: v.quiz === 'on', preuveVisee: v.preuveVisee, descriptionCV: v.descriptionCV.slice(0, 1000), nom: v.nom, organisme: v.organisme, emetteur: v.emetteur, description: v.description, domaine: v.domaine, debut: v.debut, fin: v.fin,
     duree, langue: v.langue, prix: cout, typePreuve: v.typePreuve, statut: v.statut, competences: listeCompetences(v.competences), demo: !!ancien?.demo && v.demo === 'on', cree: ancien ? ancien.cree : Date.now()
   };
+  f.aVerifier = resteAVerifier(ancien, f);
   // Un exemple devenu une vraie formation perd son texte de démonstration.
   if (ancien?.demo && !f.demo && f.description.startsWith('Exemple de démonstration')) f.description = '';
   await ecrire(m => { m('formations').put(f); if (lie) m('justificatifs').put({ ...lie, formationId: f.id }); });
@@ -1087,6 +1099,7 @@ async function enregistrerJustificatif(form) {
     reference: v.reference, description: v.description, competences: listeCompetences(v.competences), fichierId: garde ? ancien.fichierId : fichierChoisi?.fichier.id || null,
     vignette: garde ? ancien.vignette : fichierChoisi?.vignette || '', cree: ancien ? ancien.cree : Date.now()
   };
+  j.aVerifier = resteAVerifier(ancien, j);
   await ecrire(m => {
     if (ancien?.fichierId && !garde) m('fichiers').delete(ancien.fichierId);
     if (fichierChoisi) m('fichiers').put(fichierChoisi.fichier);
@@ -1120,9 +1133,11 @@ const MODELES = {
 };
 /* Un justificatif lié à une formation non terminée n'entre pas dans les certifications obtenues. */
 const horsCV = j => { const f = j.formationId && trouverF(j.formationId); return !!f && f.statut !== 'terminee'; };
+/* Une information proposée et pas encore vérifiée n'entre jamais dans le CV. */
+const nonVerifie = x => (x.aVerifier || []).some(c => !x.nom || ['nom', 'organisme', 'statut', 'debut', 'fin', 'duree'].includes(c));
 function contenuCV() {
   const garde = x => !etat.reglages.exclus.includes(x.id);
-  return { formations: vraies().filter(f => f.statut === 'terminee' && garde(f)), justificatifs: etat.justificatifs.filter(j => garde(j) && !horsCV(j)) };
+  return { formations: vraies().filter(f => f.statut === 'terminee' && garde(f) && !nonVerifie(f)), justificatifs: etat.justificatifs.filter(j => garde(j) && !horsCV(j) && !nonVerifie(j)) };
 }
 const preuveCV = f => { const p = preuvesDe(f.id); return p.length ? 'Justificatif : ' + p.map(j => TYPES[j.type].toLowerCase()).join(', ') : 'Formation terminée, sans justificatif enregistré'; };
 /* Même contenu pour l'aperçu et pour le PDF. */
@@ -1130,9 +1145,9 @@ function sectionsCV() {
   const { formations, justificatifs } = contenuCV(), m = MODELES[etat.reglages.modeleCV] || MODELES.sobre;
   const eJ = j => {
     const f = j.formationId && trouverF(j.formationId), comp = j.competences;
-    return { titre: j.titre, quand: 'Obtenu le ' + dateFr(j.date), lignes: [[TYPES[j.type], j.emetteur].join(', '), f?.duree && `Formation de ${nombre(f.duree)} h`, texteValidite(j), comp.length && 'Compétences acquises : ' + comp.join(', '), j.reference && 'Référence : ' + j.reference].filter(Boolean), lien: j.lien };
+    return { titre: j.titre, quand: 'Obtenu le ' + dateFr(j.date), lignes: [[TYPES[j.type], j.emetteur].join(', '), f?.duree && !f.aVerifier.includes('duree') && `Formation de ${nombre(f.duree)} h`, texteValidite(j), comp.length && 'Compétences acquises : ' + comp.join(', '), j.reference && 'Référence : ' + j.reference].filter(Boolean), lien: j.lien };
   };
-  const eF = f => ({ titre: f.nom, quand: periode(f), lignes: [[f.organisme, f.duree !== null && nombre(f.duree) + ' h'].filter(Boolean).join(', '), f.competences.length && 'Compétences acquises : ' + f.competences.join(', '), preuveCV(f)].filter(Boolean) });
+  const eF = f => ({ titre: f.nom, quand: periode(f), lignes: [[f.organisme, f.duree !== null && nombre(f.duree) + ' h'].filter(Boolean).join(', '), !f.aVerifier.includes('descriptionCV') && f.descriptionCV.replace(/\s*\n\s*/g, ' '), f.competences.length && 'Compétences acquises : ' + f.competences.join(', '), preuveCV(f)].filter(Boolean) });
   const bloc = (titre, liste, e) => liste.length ? { titre, entrees: liste.map(e) } : null;
   if (!m.domaines) return [
     bloc('Diplômes', justificatifs.filter(j => j.type === 'diplome'), eJ), bloc('Certifications professionnelles', justificatifs.filter(j => j.type === 'pro'), eJ),
@@ -1147,9 +1162,9 @@ function sectionsCV() {
   ].filter(Boolean);
 }
 function pageCV() {
-  const f = vraies().filter(x => x.statut === 'terminee'), j = etat.justificatifs.filter(x => !horsCV(x)), masques = etat.justificatifs.filter(horsCV), r = etat.reglages;
+  const attente = [...vraies().filter(x => x.statut === 'terminee'), ...etat.justificatifs].filter(nonVerifie), f = vraies().filter(x => x.statut === 'terminee' && !nonVerifie(x)), j = etat.justificatifs.filter(x => !horsCV(x) && !nonVerifie(x)), masques = etat.justificatifs.filter(horsCV), r = etat.reglages;
   const coche = (x, titre, detail) => html`<label class="case"><input type="checkbox" data-cv="${x.id}" ${!r.exclus.includes(x.id) && brut('checked')}><span>${titre}<br><span class="aide">${detail}</span></span></label>`;
-  const note = masques.length > 0 && html`<p class="note">${pluriel(masques.length, 'justificatif absent', 'justificatifs absents')} du CV, car la formation liée n'est pas marquée « Terminée » : ${masques.map((x, i) => html`${i ? ', ' : ''}<a href="#/formation/${x.formationId}">${x.titre}</a>`)}.</p>`;
+  const note = html`${attente.length > 0 && html`<p class="note">${pluriel(attente.length, 'fiche absente', 'fiches absentes')} du CV tant que tu n'as pas vérifié les informations proposées : ${attente.map((x, i) => html`${i ? ', ' : ''}<a href="#/${x.nom ? 'formation' : 'justificatif'}/${x.id}">${x.nom || x.titre}</a>`)}.</p>`}${masques.length > 0 && html`<p class="note">${pluriel(masques.length, 'justificatif absent', 'justificatifs absents')} du CV, car la formation liée n'est pas marquée « Terminée » : ${masques.map((x, i) => html`${i ? ', ' : ''}<a href="#/formation/${x.formationId}">${x.titre}</a>`)}.</p>`}`;
   if (!f.length && !j.length) return html`<h1 tabindex="-1">CV de formations</h1><div class="vide bloc"><p>Ton CV se remplit avec tes formations terminées et tes justificatifs obtenus. Les exemples de démonstration n'y figurent jamais.</p><a class="bouton fort" href="#/justificatif/nouveau">${icone('plus')}Ajouter un justificatif</a><a class="bouton" href="#/formation/nouvelle">${icone('plus')}Ajouter une formation</a></div>${note}`;
   return html`<h1 tabindex="-1">CV de formations</h1>
   <form novalidate data-form="cv"><fieldset class="modeles"><legend>Présentation</legend>${Object.entries(MODELES).map(([k, m]) => html`<label class="modele"><input type="radio" name="modeleCV" value="${k}" ${k === r.modeleCV && brut('checked')}><span class="mini-cv m-${k}" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${m.nom}</span></label>`)}</fieldset>
@@ -1254,7 +1269,7 @@ function pageReglages() {
   <section class="reglage"><h2>Affichage</h2><div class="actions"><button type="button" class="bouton" data-action="theme">${document.documentElement.dataset.theme === 'clair' ? html`${icone('lune')}Passer en mode sombre` : html`${icone('soleil')}Passer en mode clair`}</button></div></section>
   <section class="reglage"><h2>Exemples de démonstration</h2><p>Ils ne sont ni comptés ni mis dans le CV.</p><div class="actions"><button type="button" class="bouton" data-action="${demos ? 'retirer-demos' : 'remettre-demos'}">${demos ? 'Supprimer les exemples' : 'Remettre les exemples'}</button></div></section>
   <section class="reglage"><h2>Confidentialité et données</h2><p>Tout reste sur cet appareil : rien n'est envoyé à un serveur. Sur l'appareil, les données ne sont pas chiffrées par DexCert : une personne qui peut ouvrir ce navigateur peut les voir. Seule la sauvegarde avec mot de passe est chiffrée.</p><p>Effacer les données du navigateur ou désinstaller l'application efface aussi le portefeuille, d'où l'intérêt de la sauvegarde.</p><p id="place"></p>
-    <div class="actions"><button type="button" class="bouton danger" data-action="tout-effacer">${icone('poubelle')}Tout effacer</button></div><p class="petit">DexCert 2.0</p></section>`;
+    <div class="actions"><button type="button" class="bouton danger" data-action="tout-effacer">${icone('poubelle')}Tout effacer</button></div><p class="petit">DexCert 3.0</p></section>`;
 }
 async function montrerCorbeille() {
   const c = await lireCorbeille().catch(() => []), z = $('#zone-corbeille'); if (!z) return;
@@ -1262,7 +1277,7 @@ async function montrerCorbeille() {
 }
 
 /* ---------- Navigation ---------- */
-const ONGLETS = [['', 'accueil', 'Accueil'], ['formations', 'formation', 'Formations'], ['justificatifs', 'diplome', 'Justificatifs'], ['badges', 'badge', 'Badges', 1], ['objectifs', 'objectif', 'Objectifs', 1], ['cv', 'cv', 'CV'], ['reglages', 'reglages', 'Réglages']];
+const ONGLETS = [['', 'accueil', 'Accueil'], ['formations', 'formation', 'Formations'], ['justificatifs', 'diplome', 'Justificatifs'], ['badges', 'badge', 'Badges', 1], ['objectifs', 'objectif', 'Objectifs', 1], ['assistant', 'assistant', 'Assistant', 1], ['cv', 'cv', 'CV'], ['reglages', 'reglages', 'Réglages']];
 let hashActuel = '';
 function afficher(focus = true) {
   const [p = '', a = '', b = ''] = location.hash.replace(/^#\/?/, '').split('/');
@@ -1272,6 +1287,8 @@ function afficher(focus = true) {
   if (p === 'formations') contenu = pageListe('f');
   else if (p === 'badges') contenu = pageBadges();
   else if (p === 'objectifs') contenu = pageObjectifs(a);
+  else if (p === 'assistant') contenu = pageAssistant(a, b);
+  else if (p === 'importer') { onglet = 'assistant'; contenu = pageImporter(); }
   else if (p === 'justificatifs') contenu = pageListe('j');
   else if (p === 'cv') contenu = pageCV();
   else if (p === 'reglages') contenu = pageReglages();
@@ -1284,6 +1301,7 @@ function afficher(focus = true) {
   if ($('[data-form="justificatif"]')) montrerChoixFichier(b === 'modifier' ? a : '');
   if (p === 'reglages') montrerCorbeille();
   if (p === 'badges') imagesBadges();
+  if (p === 'importer' && a === 'partage') lirePartage().catch(messageErreur);
   if (focus) { scrollTo(0, 0); titre?.focus({ preventScroll: true }); }
 }
 window.addEventListener('hashchange', async () => {
@@ -1482,7 +1500,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 canal?.addEventListener('message', async () => {
   if (!bdd) return;
   await recharger().catch(console.error);
-  if (!modifie && !occupe && !$('#dialogue').open && !$('form[data-form]')) afficher(false);
+  if (!modifie && !occupe && !$('#dialogue').open && !$('form[data-form]') && !/^#\/(importer|assistant)/.test(location.hash)) afficher(false);
 });
 document.addEventListener('DOMContentLoaded', async () => {
   $('#logo').innerHTML = anneau(41, 6, 12, 3, 'trace-logo') + '<path fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" d="M-15 1L-4 12L16-11"/>';

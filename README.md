@@ -1,6 +1,6 @@
 # DexCert
 
-Version 2.0. Portefeuille personnel de formations, badges, certificats et diplômes. Aucun serveur, aucune clé, aucun abonnement.
+Version 3.0. Portefeuille personnel de formations, badges, certificats et diplômes. Aucun serveur, aucune clé, aucun abonnement.
 
 ## Mise en ligne sur GitHub Pages
 1. Crée un dépôt public nommé `dexcert`.
@@ -17,4 +17,7 @@ Après toute modification d'un fichier, augmente `VERSION` au début de `service
 Licences des ressources incluses : `LICENCES.txt`.
 
 ## Données
-Base IndexedDB `dexcert`, version 1, inchangée depuis la version 1.0 : les champs ajoutés sont facultatifs. Les sauvegardes 1.0 (format 1) et 2.0 (format 2, chiffrées ou non) sont acceptées à l'importation.
+Base IndexedDB `dexcert`, version 1, inchangée depuis la version 1.0 : les champs ajoutés sont facultatifs. Les sauvegardes 1.0, 2.0 et 3.0 (formats 1, 2 et 3, chiffrées ou non) sont acceptées à l'importation.
+
+## ChatGPT
+Voir `CHATGPT.md` : format JSON d'échange, mode d'emploi et étude d'une connexion directe.
