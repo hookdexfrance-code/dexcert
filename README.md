@@ -1,6 +1,6 @@
 # DexCert
 
-Portefeuille personnel de formations, badges, certificats et diplômes. Aucun serveur, aucune clé, aucun abonnement.
+Version 2.0. Portefeuille personnel de formations, badges, certificats et diplômes. Aucun serveur, aucune clé, aucun abonnement.
 
 ## Mise en ligne sur GitHub Pages
 1. Crée un dépôt public nommé `dexcert`.
@@ -15,3 +15,6 @@ Seul le code est public. Les formations et les documents restent dans le télép
 Après toute modification d'un fichier, augmente `VERSION` au début de `service-worker.js`, sinon les téléphones gardent l'ancienne version.
 
 Licences des ressources incluses : `LICENCES.txt`.
+
+## Données
+Base IndexedDB `dexcert`, version 1, inchangée depuis la version 1.0 : les champs ajoutés sont facultatifs. Les sauvegardes 1.0 (format 1) et 2.0 (format 2, chiffrées ou non) sont acceptées à l'importation.
